@@ -1,0 +1,11 @@
+// Auto-generated header for resource IDs
+#define RES_ADD "ADD"
+#define RES_COPY "COPY"
+#define RES_CUT "CUT"
+#define RES_DELETE "DELETE"
+#define RES_FOLDER "FOLDER"
+#define RES_HOME "HOME"
+#define RES_NEWFILE "NEWFILE"
+#define RES_NEWFOLDER "NEWFOLDER"
+#define RES_PASTE "PASTE"
+#define RES_UP "UP"

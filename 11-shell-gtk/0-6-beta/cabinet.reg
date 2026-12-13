@@ -1,0 +1,20 @@
+Windows Registry Editor Version 5.00
+
+; CabShell - register splash.exe as the Windows shell.
+;
+; Double-click this file, confirm the prompt, then sign out and back in (or
+; restart).  Windows then starts C:\Cabshell\splash.exe instead of Explorer;
+; splash.exe loads the desktop, the task bar, the tray and the taskbar
+; registration, so the whole shell comes up from one place.
+;
+; Registry Editor needs administrator rights for the key below.  If the file
+; is installed somewhere other than C:\Cabshell, change the path first.
+;
+; To return to the normal Windows desktop, set "Shell" back to
+; "explorer.exe" (or delete the value), then sign out and back in:
+;
+;   [HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon]
+;   "Shell"="explorer.exe"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon]
+"Shell"="C:\\Cabshell\\splash.exe"

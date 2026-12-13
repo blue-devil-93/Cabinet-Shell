@@ -1,0 +1,271 @@
+Cabinet Shell 0.6 beta - third-party software and licenses
+===========================================================
+
+This file lists the libraries, tools, fonts and art that Cabinet Shell uses,
+the license of each one, and the license statement of every Cabinet Shell
+program.  It is a good-faith summary, not legal advice.  The full license text
+of each library is in the "share\licenses" folder of the bundle when the
+package ships one, and on the home page named below.
+
+Nothing in this file changes the license of any library.  Where this summary
+and the real license text disagree, the real license text wins.
+
+
+1. What the bundle contains
+---------------------------
+
+The bundle is a Windows x64 build of 25 programs and the GTK 3 runtime they
+need.  The programs are built from the Cabinet Shell source tree.  The DLLs in
+the bundle are unmodified builds from the MSYS2 mingw64 repository, except the
+two libraries that belong to this project (cab-res.dll and
+paintbrush-icons.dll).
+
+The bundle is a "mere aggregation": the GTK libraries and the Cabinet Shell
+programs are separate works that sit in one folder.  A library license does not
+spread to a program that only links to it, and a program license does not
+change a library.
+
+
+2. Runtime libraries
+--------------------
+
+Name                     Role in this shell                 License
+-----------------------  ---------------------------------  ---------------------
+GTK 3 (libgtk-3)         windows, widgets, menus, themes    LGPL-2.1-or-later
+GLib / GObject / GIO     lists, threads, files, settings    LGPL-2.1-or-later
+GDK 3                    window and input layer             LGPL-2.1-or-later
+Pango                    text layout and shaping            LGPL-2.1-or-later
+Pangoft2 / Pangowin32    font back ends                     LGPL-2.1-or-later
+ATK                      accessibility bridge               LGPL-2.1-or-later
+Cairo                    drawing                            LGPL-2.1-or-later or MPL-1.1
+Pixman                   pixel operations for Cairo         MIT
+GDK-Pixbuf               image loading                      LGPL-2.1-or-later
+libepoxy                 OpenGL dispatch for GDK            MIT
+HarfBuzz                 text shaping                       MIT
+FreeType 2               font rasterizer                    FTL or GPL-2.0-or-later
+Fontconfig               font lookup and matching           MIT-like (Fontconfig)
+fribidi                  bidirectional text                 LGPL-2.1-or-later
+libpng                   PNG images                         libpng-2.0
+libjpeg-turbo            JPEG images                        IJG, BSD-3-Clause, zlib
+zlib                     compression                        zlib
+bzip2                    compression                        bzip2-1.0.6
+liblzma (xz)             compression                        public domain
+zstd                     compression                        BSD-3-Clause or GPL-2.0
+brotli                   compression (font data)            MIT
+libarchive               ZIP, 7z, RAR, tar in Archiver     BSD-2-Clause
+libxml2                  XML (SVG loader, if present)       MIT
+librsvg                  SVG images (if present)            LGPL-2.1-or-later
+libffi                   call bridge for GObject            MIT
+PCRE2                    regular expressions in GLib       BSD-3-Clause
+gettext (libintl)        message translation                LGPL-2.1-or-later
+libiconv                 character set conversion           LGPL-2.1-or-later
+libwinpthread            threads on Windows                 MIT
+MinGW-w64 runtime        C runtime for the build            public domain / MIT
+LLVM libc++ / libc++abi  C++ standard library               Apache-2.0 WITH LLVM-exception
+Open Sans Bold           lettering in start.png             SIL Open Font License 1.1
+
+Notes:
+
+* GTK, GLib, GDK-Pixbuf, Pango, ATK and Cairo are used as shared DLLs.  The
+  LGPL lets a program link to them without becoming LGPL itself, as long as the
+  user can replace the DLL.  The DLLs are separate files in this bundle, so
+  that condition is met.
+* FreeType is normally used under the FreeType License (FTL), which is
+  GPL-compatible and needs no source release for the programs here.
+* libarchive is the only library outside the GTK stack.  It is BSD-2-Clause,
+  so the Archive Manager can use it and stay under its own license.
+* The exact library versions are the ones in the MSYS2 mingw64 repository on
+  the build date.  Run "pacman -Q" in an MSYS2 shell, or read the file
+  versions in the DLL properties, to see them.
+
+
+3. Build tools
+--------------
+
+Name                     Role                               License
+-----------------------  ---------------------------------  ---------------------
+llvm-mingw (LLVM 23)     cross compiler and linker          Apache-2.0 WITH LLVM-exception
+MinGW-w64 headers        Windows API headers                public domain / MIT
+GNU Make                 build driver                       GPL-3.0-or-later
+pkg-config               library flags                      GPL-2.0-or-later
+Python 3 + Pillow        start.png generator (build time)   PSF-2.0 / HPND
+7-Zip / py7zr            archive packing (build time)       LGPL-2.1 / LGPL-2.1
+
+The build tools are not part of the bundle.  Their licenses apply to the tools,
+not to the programs they build.
+
+
+4. Art, icons and fonts
+-----------------------
+
+start.png
+    Drawn for this project by the generator in files/make_start_logos.py.
+    The shapes are original.  The lettering uses Open Sans Bold.
+    License of the picture: same as the Cabinet Shell source (see part 6).
+
+Open Sans Bold
+    Copyright 2020 The Open Sans Project Authors.
+    SIL Open Font License, Version 1.1.  The font file itself is not shipped;
+    only the letter shapes are rasterized into start.png.  The OFL allows that.
+    Full text: https://openfontlicense.org
+
+Paint Rush toolbox pictures
+    The eighteen PNG files in 0-6-beta/paint/icons are part of Paint Rush and
+    are MIT licensed with it.
+
+cab-res.dll pictures
+    The folder, file and drive bitmaps come from the GNOME icon theme family
+    (gnome-fs-directory, gnome-fs-regular and relatives).  Those icons are
+    LGPL-2.1-or-later or CC-BY-SA-3.0, depending on the source release.  They
+    are used here as program resources.  If you republish the bundle, keep this
+    note with it, or replace the bitmaps with your own art.
+
+Theme CSS and background pictures
+    The themes in themes/ are CSS and PNG files made for this project, except
+    where a theme folder says otherwise.  The three background pictures
+    (dunes, caution, shapes) are drawn for this project.
+
+Windows icons
+    The Start menu, Log Out and Shut Down items ask Windows for its own icons
+    at run time (shell32.dll).  No Microsoft icon file is shipped.  Windows and
+    the Windows logo are trademarks of Microsoft Corporation.  This project is
+    not made or endorsed by Microsoft.
+
+
+5. Programs and their licenses
+------------------------------
+
+Cabinet Shell is a free software project.  The source tree has no single
+LICENSE file at the top, so the license of each program is the one its source
+states.  The table below is what the source says today.
+
+Program              Source file                 License stated in source
+-------------------  --------------------------  ---------------------------------
+Cabinet              cabinet.cpp                 GPL-2.0 (About box says GPL-2.0)
+Desktop              desktop.cpp                 GPL-2.0 (About box says GPL-2.0)
+Shellbar             shellbar.cpp                GPL-2.0 (About box says GPL-2.0)
+Splash               splash.cpp                  GPL-2.0 (About box says GPL-2.0)
+Task Manager         taskman.cpp                 GPL-2.0 (About box says GPL-2.0)
+Run                  run.cpp                     GPL-2.0 (About box says GPL-2.0)
+Find                 find.cpp                    GPL-2.0 (About box says GPL-2.0)
+Kill Shell           killshell.c                 GPL-2.0 (About box says GPL-2.0)
+Control Panel        control.cpp                 GPL-2.0 (About box says GPL-2.0)
+Monitor Settings     monitor_settings.cpp        GPL-2.0 (About box says GPL-2.0)
+Theme Switcher       theme.cpp                   GPL-2.0 (About box says GPL-2.0)
+Uninstall            uninstall.cpp               GPL-2.0 (About box says GPL-2.0)
+Open With            openwith-gtk3-handler.cpp   GPL-2.0 (About box says GPL-2.0)
+Tray host / box      trayhost.cpp, traybox.cpp   GPL-2.0 (About box says GPL-2.0)
+Register taskbar     register_panel.c            GPL-2.0 (About box says GPL-2.0)
+Text Editor          textpad.cpp                 GPL-2.0 (About box says GPL-2.0)
+Calculator           calculator.cpp              GPL-2.0 (About box says GPL-2.0)
+Image Viewer         imageviewer.c               GPL-3.0 (About box says GPL-3.0)
+Minesweeper          mines.cpp                   GPL-3.0 (new code; rules from GNOME Mines)
+Paint (Paint Rush)   paint/paint.cpp             MIT
+Character Map        charmap.cpp                 GPL-2.0 (About box says GPL-2.0)
+Volume Control       soundcontrol.cpp            GPL-2.0 (About box says GPL-2.0)
+Archive Manager      archiver.cpp                GPL-2.0 (About box says GPL-2.0)
+Lint                 lint.cpp                   GPL-2.0 (About box says GPL-2.0)
+
+What the "no license stated" line means:
+
+* The program is part of this project and was written for it.  The author has
+  not put a license text in the file, so a redistributor has no written grant
+  beyond the rights the law gives by default.
+* Before you give the bundle to other people, add a LICENSE file to the source
+  tree and put the same license in every program's About box.  A simple choice
+  is GPL-2.0-or-later for the whole tree, because three programs already say
+  GPL-2.0 and one says GPL-3.0.
+* The GPL programs (Text Editor, Calculator, Image Viewer, Minesweeper) must
+  ship with their source or a written offer for it.  The source tree next to
+  this bundle is that source.  Keep the two together when you pass them on.
+
+Programs that borrow ideas, not code:
+
+* Lint follows the feature set of FSlint (GPL-2.0-or-later).  The code here is
+  new; no FSlint source was copied.
+* Minesweeper follows the rules of GNOME Mines (GPL-3.0).  The code here is
+  new; the About box says so.
+* Calculator follows the feature set of MATE Calculator (GPL-2.0-or-later).
+  The code here is new.
+* Text Editor follows the feature set of Leafpad and Mousepad (GPL-2.0).
+  The code here is new.
+* Archive Manager follows the feature set of Engrampa and File Roller
+  (GPL-2.0).  The code here is new.
+* The taskbar follows the Xfce panel look and uses its CSS names.  No Xfce
+  code is included.
+
+
+6. License of the Cabinet Shell source
+--------------------------------------
+
+The source tree has no top-level LICENSE file.  The programs that name a
+license are listed in part 5.  For the rest, the author must add a license
+before redistribution.  Until then, treat the source as "all rights reserved"
+and ask the author for permission.
+
+If you add a license, these notes help:
+
+* GPL-2.0-or-later fits the existing GPL-2.0 About boxes and is compatible
+  with the LGPL-2.1 GTK libraries.
+* Do not switch to GPL-3.0-only while imageviewer.c and mines.cpp say GPL-3.0
+  and textpad.cpp and calculator.cpp say GPL-2.0: the mix needs the "or later"
+  wording to stay compatible.
+* Keep the copyright line of every file you change.
+
+
+7. Written offer for source (GPL programs)
+------------------------------------------
+
+The four GPL programs are: textpad.exe, calculator.exe, imageviewer.exe and
+mines.exe.  Their complete source is in the folder 09-12-27/11-shell-gtk of the
+source archive that comes with this bundle.  If you received only the .exe
+files, ask the person who gave them to you for that archive.  That archive is
+the written offer: it contains the source, the build files and the scripts
+that make the bundle.
+
+
+8. No warranty
+--------------
+
+The programs and libraries come with no warranty, to the extent the law
+allows.  The authors are not liable for lost data or damage that comes from
+their use.  Back up your files before you use a new shell, a new theme or the
+Delete and Move to Trash commands.
+
+
+9. Where to read the full licenses
+----------------------------------
+
+GTK, GLib, Pango, ATK, GDK-Pixbuf:  https://www.gtk.org / https://www.gnome.org
+Cairo, pixman:                        https://www.cairographics.org
+FreeType:                             https://freetype.org
+Fontconfig:                           https://www.freedesktop.org/wiki/Software/fontconfig
+HarfBuzz:                             https://harfbuzz.github.io
+libpng:                               http://www.libpng.org
+libjpeg-turbo:                        https://libjpeg-turbo.org
+zlib:                                 https://zlib.net
+bzip2:                                https://sourceware.org/bzip2
+xz / liblzma:                         https://tukaani.org/xz
+zstd:                                 https://facebook.github.io/zstd
+libarchive:                           https://libarchive.org
+libxml2:                              https://gitlab.gnome.org/GNOME/libxml2
+librsvg:                              https://gitlab.gnome.org/GNOME/librsvg
+libffi:                               https://sourceware.org/libffi
+PCRE2:                                https://www.pcre.org
+GNU gettext:                          https://www.gnu.org/software/gettext
+GNU GPL 2.0:                          https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+GNU GPL 3.0:                          https://www.gnu.org/licenses/gpl-3.0.html
+GNU LGPL 2.1:                         https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+MIT license:                          https://opensource.org/license/mit
+BSD 2-Clause:                         https://opensource.org/license/bsd-2-clause
+BSD 3-Clause:                         https://opensource.org/license/bsd-3-clause
+Apache 2.0:                           https://www.apache.org/licenses/LICENSE-2.0
+SIL Open Font License 1.1:            https://openfontlicense.org
+Mozilla Public License 1.1:           https://www.mozilla.org/MPL/1.1
+
+
+10. Change log of this file
+---------------------------
+
+2026-12-09  First version.  Written for the 0.6 beta bundle with Run and Find.
+            Lists the runtime, the build tools, the art, and every program.

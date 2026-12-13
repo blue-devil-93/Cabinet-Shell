@@ -1,0 +1,32 @@
+ssh-keygen -t ed25519 -C "name@googlemail.com"
+ssh-add ~/.ssh/id_ed25519
+
+xclip -sel clip < ~/.ssh/id_ed25519.pub
+
+
+Sign in to GitLab.
+
+In the upper-right corner, select your avatar.
+
+Select Edit profile.
+
+In the left sidebar, select Access > SSH keys.
+
+Select Add new key.
+
+In the Key box, paste the contents of your public key. If you manually copied the key, make sure you copy the entire key, which starts with ssh-rsa, ssh-dss, ecdsa-sha2-nistp256, ecdsa-sha2-nistp384, ecdsa-sha2-nistp521, ssh-ed25519, sk-ecdsa-sha2-nistp256@openssh.com, or sk-ssh-ed25519@openssh.com, and may end with a comment.
+
+In the Title box, type a description, like Work Laptop or Home Workstation.
+
+Optional. Select the Usage type of the key. It can be used either for Authentication or Signing or both. Authentication & Signing is the default value.
+
+Select Add key.
+
+
+ssh -T git@gitlab.com.
+
+
+git remote set-url origin git@gitlab.com:username/projectname.git
+
+
+

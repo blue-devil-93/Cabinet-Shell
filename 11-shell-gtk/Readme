@@ -1,0 +1,608 @@
+**11-shell-gtk** — a Chicago-inspired shell prototype for Windows. A GTK3 taskbar, Start menu, desktop, and file manager layered on top of modern Windows, exploring what the early Windows 95 shell might look like if rebuilt today.
+Version 0.6, beta.
+
+
+Building
+========
+
+The tree now keeps its shared code in `lib/` and builds it into five static
+libraries first:
+
+    lib/winutil/   Win32 + GLib helpers: exe directory, Desktop directory,
+                   UTF-8 <-> UTF-16, size formatting, shell open, clipboard
+                   CF_HDROP (copy and cut).
+    lib/icons/     Shell icon extraction: IShellItemImageFactory with the
+                   SHGetFileInfo fallback, HICON -> GdkPixbuf, shell32 icon
+                   indexes, window icons, per-extension cache.
+    lib/gtkui/     GTK boilerplate: the shared theme loader (C:\Cabshell\themes),
+                   live restyling, menu items and monitor size.
+    lib/splash/    The "System Component Loader" window: progress bar, status
+                   label and starting each component in turn.
+    lib/uninstall/ The Programs and Features list, read from the two uninstall
+                   registry keys.
+
+Those functions used to be copy-pasted into cabinet, desktop, shellbar, splash,
+control and imageviewer.  Each program now keeps a one-line forwarder with its
+original name, so the program code and its call sites are unchanged; only the
+implementation moved.
+
+The second pass moved the remaining copies: splash.cpp and splash-fixed.cpp are
+now a component list plus `splash_run()`, both uninstallers share
+`ptk_uninstall_entries_read()`, and the HICON -> GdkPixbuf blocks in shellbar,
+openwith and uninstall use `shell_hicon_to_pixbuf()` / `shell_icon_from_file()`
+from libicons.  A component launch (`win_launch_next_to_exe()`) and the
+UTF-8/UTF-16 conversions used by openwith also live in libwinutil.
+
+Native build (MSYS2, "MINGW64" shell)
+-------------------------------------
+
+    pacman -S mingw-w64-x86_64-toolchain mingw-w64-x86_64-gtk3 \
+              mingw-w64-x86_64-gdk-pixbuf2
+    make                 # -> build/*.exe, build/cab-res.dll, assets
+    make extras          # splash-fixed, uninstall-gshell
+    make clean
+
+Cross build from Linux
+----------------------
+
+A Linux mingw-w64 toolchain has no GTK3, so fetch one into a private prefix
+(no root needed; it unpacks the MSYS2 packages MSYS2 itself ships):
+
+    apt install g++-mingw-w64-x86-64 binutils-mingw-w64-x86-64
+    python3 scripts/gtk_sysroot.py            # -> ~/gtkroot/mingw64
+
+    make CROSS=x86_64-w64-mingw32- \
+         PKG_CONFIG_LIBDIR=$HOME/gtkroot/mingw64/lib/pkgconfig
+
+`make MINGW=1` is shorthand for `CROSS=x86_64-w64-mingw32-`.  The build needs
+GNU Make 4.3+ for the grouped DLL/import-library rule.  Output is PE32+
+x86-64 executables; copy the GTK DLLs from the sysroot's `mingw64/bin` next to
+them together with the PNG/CSS assets that `make` stages in `build/`.
+
+`make check-toolchain` reports a missing compiler or missing GTK3 development
+files before the build starts.
+
+Themes
+------
+
+Every GTK program gets its look from one place: `C:\Cabshell\themes`.  Each
+subfolder there is a complete theme and holds at least two things:
+
+    gtk.css       windows, buttons, menus, entries - the whole GTK look
+    assets/       optional; the pictures that gtk.css names in url(...)
+    theme.txt     optional; the display name shown in the Theme Switcher
+
+The taskbar has no stylesheet of its own.  `shellbar.exe` gives its widgets
+the same names and classes as Xfce's panel: `#XfcePanelWindow`, `.xfce4-panel`,
+`.background`, `.horizontal`, `.tasklist`, `.toggle`, `#applicationmenu-button`,
+`#clock-button` and `#showdesktop-button`.  A theme that styles `xfce4-panel`
+- as every Xfce theme does - therefore styles the whole bar from its gtk.css.
+The Applications menu is a flat button with icon, label and arrow, like Whisker
+Menu, and the window buttons are toggles drawn with `:checked` for the focused
+window.  New themes need no taskbar.css.
+
+The active theme is the copy in `C:\Cabshell\themes\current`; that is the
+folder all programs read, so switching styles never needs a rebuild.  GTK
+resolves a relative `url("assets/...")` from the folder of the stylesheet, so
+the active copy needs an `assets` folder next to its gtk.css.  A theme can
+carry its own, or one shared `C:\Cabshell\themes\assets` (or `assets` next to
+the .exe) is copied into `current` for themes that have none.
+
+The tree ships one theme, **11 Fusion** (the current look: light taskbar,
+soft grey-blue controls).  Windows 95, Windows XP and further styles can be
+dropped in as their own folders - a folder named `95 Classic` with its own
+gtk.css (and optional assets) is all they need.
+
+`theme.exe` is the Theme Switcher.  It lists the theme folders, shows which
+one is active, and copies the chosen folder over `themes\current` (with an
+`Open Themes Folder` button for adding new ones).  Running programs notice the
+change and restyle themselves within about two seconds, the taskbar included.
+
+On first start the themes that ship next to the .exe (`themes\`) are copied
+into `C:\Cabshell\themes`, and `current` is seeded with 11 Fusion, so a fresh
+installation already has a working style.  If `C:\Cabshell\themes` cannot be
+created, programs fall back to the `gtk.css` next to the .exe.  A `current`
+folder without a usable `gtk.css` (for example because two programs seeded it
+at the same moment) is seeded again, and a program that could not load a
+stylesheet retries every couple of seconds.  Every program loads this theme,
+the taskbar included.
+
+Cabinet
+-------
+
+The file manager borrows three things from SliTaz's `lxtaz-files`: a
+back/forward history (toolbar buttons and Alt+Left / Alt+Right, with My
+Computer and Recycle Bin as entries too), the usual shortcuts (Ctrl+C/X/V,
+Ctrl+A, Ctrl+F search, Delete sends to the Recycle Bin, Shift+Delete deletes
+permanently, F2 rename, F5 reload, Ctrl+Shift+N new folder), and a remembered
+session: the view mode and window size are written to
+`%APPDATA%\cabinet\session.conf` when the window closes.
+
+The search box beside the address bar filters the folder on screen to the
+names containing the typed text (case-insensitive). Entering a level or using
+Back/Forward clears it, and Esc empties it; both views, selection and the
+context menu keep working on the visible rows. Search covers the current
+folder only: it is a filter over the listing, not a recursive file finder.
+
+Three things in Cabinet come from Finder's file manager.  The icon view draws
+real thumbnails for picture files instead of the generic extension icon (a
+picture that cannot be decoded, or is over 32 MB, falls back to the shell
+icon).  The details view has Type and Modified columns, and every column
+header sorts - folders first, with the name as the tie-break so equal sizes or
+dates never shuffle between reloads.  A status bar at the bottom shows
+"12 items, 3 selected (4.2 MB)" on the left and the free space left on the
+volume on the right.  View > Show Hidden Files (Ctrl+H) adds the entries
+Windows marks with `FILE_ATTRIBUTE_HIDDEN`; it is off by default.
+
+Reloads got cheaper: decoded picture previews and folder icons are cached
+(keyed by path and modification time, and bounded), the search box waits for a
+short pause instead of rescanning the folder on every keystroke, and the
+per-row extension checks no longer allocate a lowercased string per file.
+
+Drag and drop runs on `text/uri-list`, which GDK maps to CF_HDROP on
+Windows, so files can be dragged between the views and to and from Explorer.
+A drop on a folder row targets that folder, a drop on the background targets
+the folder being shown, Ctrl forces a copy and Shift a move, and a move across
+volumes falls back to a copy. Name collisions ask Skip / Replace / Replace
+All / Cancel once, on the main thread, while the copy waits in its worker.
+A skipped file keeps its source on a cross-volume move.
+
+Failed copies, moves, renames, deletes and Recycle Bin operations now report
+what went wrong: when the task finishes with at least one failure, Cabinet
+shows an error dialog naming the first item that failed and the system's own
+reason for it, plus how many items were affected. A cancel is not reported as
+an error, and an operation that fails on a single file still lets the other
+files finish where the operation is per-item (delete, trash and cross-volume
+source cleanup).
+
+Note that marking the Recycle Bin/delete actions as per-item is deliberate:
+the old code ignored `std::error_code` from `fs::remove_all` and the shell
+`PerformOperations` result, so a read-only or locked file disappeared from the
+dialog as a plain "Complete".
+
+The right-click menu of a file or folder has **Send to Desktop** and **Send to
+Documents**.  Both write a real `.lnk` beside the user's desktop folder or in
+`Documents`, named "Shortcut to <name>" in the Windows 95 style, with working
+directory set, so the shortcut works in Explorer too and the desktop picks it
+up through its folder watcher.  A name that is already taken becomes
+"Shortcut to <name> (2)", and a failure (for example a protected Documents
+folder) is reported in a dialog instead of being dropped silently.
+
+Cabinet can also be started at the two shell levels: `cabinet.exe --drives`
+opens the drive list (My Computer) and `cabinet.exe --bin` opens the Recycle
+Bin, which is how the two desktop icons open them.  Plain `cabinet.exe <dir>`
+still opens a folder.
+
+Desktop
+-------
+
+Right-clicking an icon offers Open, Copy, Rename, Delete to Recycle Bin and
+Properties; right-clicking the empty desktop offers New (Folder or Text
+Document) and Properties.  Renaming happens in a small dialog that preselects
+the name without its extension, and a newly created folder or document opens
+that dialog straight away, the way Explorer does.  Deleting goes through
+`SHFileOperationW` with `FOF_ALLOWUNDO`, so the item lands in the Recycle Bin,
+and Properties opens the shell's own property sheet.  Properties on the
+background starts `monitor-settings.exe` (the tree's Display Properties),
+falling back to `control.exe desk.cpl` when that program is not next to the
+shell.  New names never collide: a second folder becomes "New Folder (2)".
+
+Change Background... in the same menu opens the classic Windows Open dialog,
+filtered to images.  Whatever format is picked -- PNG, JPEG, BMP or GIF -- is
+decoded by gdk-pixbuf, re-encoded as PNG and written over `background.png`
+next to `desk_viewer.exe`, and the wallpaper is redrawn immediately.  The
+JPEG loader is built into the bundled gdk-pixbuf DLL, so converting a JPG
+needs no extra files; the next start uses the new image as well.  The file is
+also re-read while the desktop runs: a program that rewrites `background.png`
+(ImageViewer's Set as Wallpaper, or a copy from Explorer) changes the
+wallpaper within two seconds.
+
+Two shell objects sit in front of the desktop's own files: **My Computer** and
+**Recycle Bin**, with the shell's icons.  They are listed first, are not files
+and therefore cannot be renamed or deleted, and they are skipped by copy, cut
+and drag.  Double-clicking My Computer starts `cabinet.exe --drives`;
+double-clicking Recycle Bin starts `cabinet.exe --bin`.  The Recycle Bin's
+context menu also offers Empty Recycle Bin, which asks first and then calls
+`SHEmptyRecycleBinW` like Cabinet does.
+
+Remote Desktop and WinBoat
+--------------------------
+
+The desktop notices when it is shown through RDP (WinBoat streams individual
+programs over RDP, so its sessions are remote too) and when there is no
+Explorer shell to provide a wallpaper host.  In that case it does not
+reparent itself into `WorkerW`; it opens as an ordinary, titled "Desktop"
+window in the middle of the primary monitor, at most 1024x768, with a normal
+frame.  This keeps the desktop visible as a streamed RemoteApp window and it
+survives an RDP reconnect, which rebuilds `WorkerW` and would otherwise take
+the embedded desktop window with it.  The transparent RGBA visual is only
+requested in the local wallpaper mode, so a remote client that does not
+compose alpha gets the wallpaper instead of a black window.
+
+The detection runs again every two seconds: connecting or disconnecting RDP
+while the desktop runs switches the presentation without a restart, and
+resolution changes resize and re-centre it.  The same code falls back to the
+windowed desktop when the wallpaper host cannot be found, instead of leaving
+a fullscreen borderless window stacked at the bottom of the screen.
+
+Autostart scripts can pin the mode: `desk_viewer.exe --windowed` or
+`desk_viewer.exe --wallpaper`, or set `GSHELL_DESKTOP_MODE` to `windowed` or
+`wallpaper` (the default is `auto`).  The task bar is unchanged: it still
+reserves its strip through the AppBar API when the session has a shell for it
+and otherwise stays at the bottom edge of the screen.
+
+Replacing the Windows shell
+---------------------------
+
+`cabinet.reg` (next to `splash.exe`, not built by `make`) points the
+`Winlogon\Shell` value at `C:\Cabshell\splash.exe`, so Windows starts the
+System Loader instead of Explorer at sign-in.  The loader brings up the
+desktop, the task bar, the tray and the taskbar registration; Explorer never
+runs, which is what makes this a real shell replacement rather than an
+overlay.  Double-click the file, confirm the Registry Editor prompt and sign
+out and back in; the file needs administrator rights, and the path inside it
+has to be changed when the shell is installed somewhere else.  To go back,
+set the same value to `explorer.exe`.  The instructions are repeated as
+comments in the `.reg` file itself.
+
+Taskbar
+-------
+
+Right-clicking the bar's free space, or Start > Settings > Taskbar..., opens
+its properties sheet.  Start > Settings also lists Theme Settings...,
+Control Panel... and Monitor Settings... (Display Properties), so the common
+places are reachable without the desktop or a Run box.  The four options are
+written to
+`%APPDATA%\shellbar\taskbar.conf` and restored at the next start:
+
+* Always on top keeps the bar above ordinary windows; with it off a normal
+  window can cover the bar (the reserved strip stays, so maximised windows
+  still stop above it).
+* Auto hide slides the bar down to a two pixel strip when the pointer leaves
+  it, and reserves only those two pixels, so a maximised window gets the
+  height back.  Moving the pointer to the bottom edge brings the bar back.
+  While one of the bar's menus, the calendar or the properties sheet is open
+  it stays put.
+* Icons in task buttons: Normal (24 px), Small (16 px, the default) or None.
+* Hide the clock removes the clock and with it the calendar popover.
+
+Run dialog
+----------
+
+Start > Run... opens the shell's command line box: one text field, Browse...
+(a GTK file chooser filtered to *.exe, *.com, *.bat and *.cmd), OK and Cancel.
+Enter runs the command.  The text goes to `CreateProcessW` unchanged, so
+`notepad.exe C:\file.txt` keeps its argument; folders, documents and URLs fall
+back to `ShellExecute`.  A command that cannot be started is reported in a
+message box with the system's reason for the failure.
+
+Text Editor
+-----------
+
+`textpad.exe` is the tree's tiny text editor, built from the feature set of
+Leafpad and Mousepad rather than from GTK's bare text view: File > New, Open,
+Save and Save As, Edit > Undo / Redo / Cut / Copy / Paste / Delete / Select All,
+Search > Find and Find Next (a search bar along the bottom, wrapping around at
+the end), View > Word Wrap and View > Font, and a status bar that shows the
+line and column, the line ending and whether the document has unsaved changes.
+Ctrl+N / O / S / Shift+S / Q, Ctrl+Z / Y / X / C / V / A and F3 work as usual,
+and a path given on the command line opens straight away.
+
+Opening and saving go through Microsoft's own dialogs -- `GetOpenFileNameW`
+and `GetSaveFileNameW` -- the same calls `imageviewer.exe` uses, so the Open
+and Save windows are the Explorer-style ones and not GTK's file chooser.  Paths
+cross that boundary as UTF-16 (libwinutil converts them).
+
+The buffer is UTF-8.  A UTF-8 BOM is dropped on load, and a file that is not
+valid UTF-8 is read through the system code page, which covers the older
+text files Leafpad's automatic encoding detection exists for.  Line endings
+are normalised to LF in the buffer and written back the way the file used
+them; a new document is saved with CRLF, as on Windows.  There is no syntax
+highlighting, no tabs and no replace dialog -- the point is a small editor
+that starts instantly and does the basics.
+
+Image Viewer
+------------
+
+`imageviewer.exe` opens one image or a whole folder and pages through the
+images of that folder with wrap-around.  The window is themed like the rest of
+the shell and the layout follows Ristretto and IrfanView: a menu bar, a
+toolbar, the picture and a status bar showing name, position, pixel size, file
+size and zoom.
+
+View: Fit to Window follows the window size while it is being resized and never
+enlarges a small image; Actual Size returns to 100%; `+` and `-` zoom in
+1.25 steps between 2% and 1600%, keeping the point in the middle in place, and
+Ctrl with the mouse wheel zooms around the pointer.  The plain mouse wheel pages
+to the previous or next image, dragging with the left button pans a zoomed
+picture, and a double-click toggles fullscreen (F11 or F, Esc leaves it).
+
+Rotate Right/Left turn the picture in 90 degree steps, Mirror Horizontally and
+Mirror Vertically flip it, and Reset Rotation and Mirroring puts it back.  These
+are view changes: Save As writes the rotated and mirrored picture, at full
+resolution, as PNG, JPEG (quality 92), BMP or TIFF, choosing the format from the
+file extension.  Copy Image puts it on the clipboard; Set as Wallpaper writes
+the rotated and mirrored picture over `background.png` next to the shell (the
+desktop repaints it within two seconds) and also sets Windows' own wallpaper
+from a bitmap in `%LOCALAPPDATA%\11shell`, because a file in the temp folder
+can disappear; Show in Explorer opens
+the folder with the file selected; Move to Recycle Bin deletes through
+`SHFileOperationW` with undo, after a confirmation.
+
+Image Information lists path, format, file size, original and displayed pixel
+size, rotation, mirroring, colour channels, transparency and zoom.  The
+Slideshow menu starts and stops the show and picks a 2, 3, 5 or 10 second
+interval.  Files and folders can be dropped onto the window, a path on the
+command line opens straight away, and Help > Keyboard Shortcuts lists every
+key.
+
+Calculator
+----------
+
+`calculator.exe` is a port of MATE Calculator (`mate-calc`) into this tree: the
+same Basic and Advanced button panels at the same grid positions and with the
+same labels, the same Mode and View menus, and the same display split into an
+equation line and a live `= result` preview.  Mode > Basic / Advanced (Ctrl+1,
+Ctrl+2) switches the panel, View > History (Ctrl+H) shows the last calculations
+and clicking one loads its equation back into the display, and View > Angle
+Unit picks degrees, radians or gradians for the trigonometry.  The Advanced
+panel adds π, e, x^y, 1/x, n!, |x|, mod and the memory keys (MC, MR, MS, M+);
+Ans inserts the last result.
+
+The expression rules are mate-calc's, not a pair of running totals: implicit
+multiplication (`2π`, `3(4+5)`, `2sin(30)`), `^` binding tighter than unary
+minus (`−2^2` is `−4`) and to the right (`2^3^2` is `512`), postfix factorial
+and percentage, and the contextual percent where `100+10%` is `110` while
+`50%` alone is `0.5`.  Trigonometry follows the chosen angle unit, and errors
+such as `1/0` or `sqrt(-1)` are reported in the preview line instead of a
+result.
+
+The maths runs on `long double`, so a result carries about 18 significant
+digits rather than the arbitrary precision of upstream's MPFR/MPC engine.
+Financial, programming and complex-number modes are not ported: they are the
+parts of mate-calc that need MPC, GSettings and libsoup, and none of them
+belongs in a single self-contained .exe.  The program is otherwise plain GTK3
+like the rest of the tree, uses the shell's `gtk.css`, and needs no new DLLs.
+
+Paint
+-----
+
+`paint.exe` is Paint Rush 1.8, a clone of Microsoft Paintbrush for Windows 3.1
+written in C++17 with GTK 3 and taken into this tree unchanged apart from its
+styling.  The layout is Paintbrush's: an eighteen-picture tool box in two
+columns (scissors, pick, airbrush, text, colour eraser, eraser, fill, brush,
+curve, line, rectangle and its filled twin, rounded rectangle, ellipse and
+polygon, each also filled), below it the line sizes 1, 2, 3, 5 and 8 px, the
+four brush nibs with a live preview, and a zoom picker; the canvas sits in the
+middle and the 28-colour palette in two rows of fourteen underneath it.  The
+left mouse button draws with the primary colour, the right one with the
+secondary, filled shapes outline in one and fill with the other, and a
+double-click on a palette square edits it.
+
+Everything else is old Paintbrush too: hard pixel edges without antialiasing,
+flood fill, the colour eraser, cut-outs with the scissors (irregular) or the
+pick rectangle (dragging one leaves the secondary colour behind), Cut, Copy,
+Paste, 24 undo steps, Flip Horizontal/Vertical and Invert, Image Attributes for
+the picture size, and Open/Save as BMP or PNG through the native file dialogs.
+The wheel zooms around the pointer from 25 % to 800 %, the middle button or
+Space+drag pans, and the pointer shows the size of the nib; the Curve tool keeps
+its anchors and handles draggable until the path is stamped with Enter.  The
+usual shortcuts apply: `M`/`S`, `Y`/`T`, `O`/`A`, `F`/`B`, `V`/`L`, `R`/`U`/`E`/`G`
+(Shift for the filled shapes), `[`/`]` for the line size, Ctrl+Z/Y, Ctrl+X/C/V,
+Ctrl+A, Del, Ctrl+N/O/S, Ctrl+Q.
+
+The program keeps no look of its own.  It loads the active theme from
+`C:\Cabshell\themes\current` with `gtk_load_default_css()` like every other
+program here, follows a theme switch while it runs, and has no private CSS: the
+window, menus, side panel and buttons are drawn by the theme, so Paint Rush
+looks like the rest of the shell in 11 Fusion or in any theme dropped into
+`themes\`.  The canvas and the palette are pictures and keep their own colours.
+
+The eighteen 48 px tool pictures are PNG files in `0-6-beta/paint/icons/`.
+`make` packs them into `build/paintbrush-icons.dll`, which `paint.exe` loads at
+start; the two belong side by side in the installation folder.  The PNG files
+themselves stay in the source tree and are not copied into `build/`.  If the
+library is missing, Paint falls back to an `icons/` folder beside the .exe and
+then to text labels, so it always starts.  `0-6-beta/paint/` also keeps the
+program's own README and the two tools that draw and embed the pictures, so the
+folder is the complete upstream source.
+
+Paint Rush is MIT licensed and shares no code with Paintbrush, XPaint,
+KolourPaint or AzPainter; the tool set, palette and behaviour follow the
+original.
+
+Character Map
+-------------
+
+`charmap.exe` is the Zeichentabelle: a port of the MATE character map to this
+shell's GTK3 setup.  Pick a font with the font button and a Unicode block with
+the list beside it (Basic Latin through Dingbats, eighteen blocks in all), then
+click a character.  The preview shows it large, with its code point in hex and
+decimal.  **Select** appends it to the "Characters to copy" line, so a string
+can be assembled from several characters, and **Copy** puts that line (or the
+single selected character when the line is empty) on the clipboard.
+
+Every character is a normal GTK button, so the table follows the active theme;
+the chosen font is applied to the buttons, the preview and the copied text, so
+what is shown is what the target program will receive.  Undefined code points
+are shown inactive instead of as boxes.
+
+Volume Control
+--------------
+
+`soundcontrol.exe` is the Volume Control.  It drives the default audio output
+device through Core Audio (`IAudioEndpointVolume`), the same API 3RVX uses, so
+the slider moves the system volume and not one application's stream.  The
+window has the volume slider, a Mute checkbox and a percentage readout; it
+reads the device once at start and then once a second, so volume changes made
+with the keyboard's volume keys show up in the window too.
+
+When the machine has no audio output device the window says so and leaves the
+controls disabled instead of failing to start.
+
+Archive Manager
+---------------
+
+`archiver.exe` opens ZIP, RAR, 7z and tar.gz archives (`.zip`, `.rar`, `.7z`,
+`.tar.gz`/`.tgz`, plus plain `.tar`) and unpacks them.  It is the shell's
+Engrampa/File Roller: **Open** shows the contents in the same details list
+Cabinet uses (Icon, Name, Size, Type, Modified, sortable by clicking a
+column), and the toolbar extracts the selection - or the whole archive when
+nothing is selected - and offers a folder with **Extract To...**.
+
+**Extract** writes into a folder next to the archive named after it
+(`photos.zip` becomes `photos\`), **Extract Here** writes straight into the
+archive's own folder, and a double click on a file extracts just that file to
+a scratch folder and opens it in its usual program, so the archive can be
+looked into without unpacking everything.  Folder and file bitmaps come from
+`cab-res.dll`, the same ones Cabinet lists with, so the window matches the
+rest of the shell.
+
+The formats are read and unpacked by libarchive (BSD licence), the library
+behind bsdtar, so no external `7z.exe` or `unrar.exe` is needed and RAR 4 and
+RAR 5 both work.  Entries that would write outside the chosen folder
+(absolute paths, drive letters, `..`) are skipped.  Creating archives is not
+part of this program, and archives with a password are listed but cannot be
+unpacked.
+
+Building it needs one library beyond the GTK stack: `mingw-w64-x86_64-libarchive`
+(`pacman -S mingw-w64-x86_64-libarchive`) on MSYS2, or `libarchive-dev` for a
+cross build.  `make` reports the missing package instead of failing at link
+time.
+
+Minesweeper
+-----------
+
+`mines.exe` is Minesweeper with the boards and rules of GNOME Mines: **Small**
+(8 x 8, 10 mines), **Medium** (16 x 16, 40), **Large** (30 x 16, 99), plus a
+**Custom...** board from 9 x 9 up to 30 x 24.  The first click is always safe
+(the mines are laid afterwards, away from the cell that was hit), a right
+click cycles flag, question mark and clear, and a left click on a revealed
+number whose neighbouring flags match its number opens the rest (chording).
+All non-mine cells open means the game is won.
+
+The board is drawn with Cairo rather than from widgets, which is what gives it
+the sunken and raised Win95 cells, the red flags and the original number
+colours without a stylesheet.  The mine counter, the timer and the face button
+sit above it; the face starts a new game and changes to the win or boom face
+when the round ends.  **Game > Pause** covers the board.
+
+GNOME Mines itself is Vala on libgnome-games-support and cannot be dropped
+into this Makefile, so the program is a fresh implementation of the same game
+in the shell's own C++/GTK3 style.
+
+Lint
+----
+
+`lint.exe` is the shell's FSlint: pick a folder with **Scan Folder...** and it
+lists what should not be there, in the same details list Cabinet and the
+Archive Manager use (Name, Folder, Size, Problem).  Four searches can be
+combined with the **Look for** boxes:
+
+- **Duplicate files** - files of the same size are checksummed with SHA-256,
+  and every member of a group is listed as `Duplicate 1 of 3`, `2 of 3`, ...
+- **Empty folders** - folders with nothing in them at all
+- **Zero-byte files** - files of length 0
+- **Temporary files** - `.tmp`, `.temp`, `.bak`, `.old`, `.dmp`, `.chk`,
+  `.gid`, `.wbk`, `.xlk`, `~$...`, `thumbs.db` and friends
+
+The status bar counts the files and folders that were walked, the rows shown,
+the duplicate groups and how much space they would free.  **Delete** sends the
+selection to the Recycle Bin in one shell operation, so it can be undone from
+there; a double click opens the file's folder (or the empty folder itself).
+The scan runs on a worker thread, so **Stop** and the window stay responsive
+while a large drive is walked.  A folder given on the command line is scanned
+right away.
+
+Notification Area
+-----------------
+
+The notification area is two programs.  `trayhost.exe` is the background
+half: it owns the hidden `Shell_TrayWnd` window that Windows sends
+`Shell_NotifyIcon` requests to, keeps the registration for every tray icon,
+answers the callbacks Windows expects, and tells running programs
+`TaskbarCreated` after it starts so they add their icons again.  `traybox.exe`
+is the visible half: a small window with one row per registered icon, showing
+the icon pixels the application handed to the tray and the name from its tool
+tip (or, when it has none, the program's file name).
+
+`traybox.exe` starts `trayhost.exe` from its own folder when the window opens
+(unless a `Shell_TrayWnd` host is already running) and refreshes the list as
+soon as the host publishes it; the list then follows changes every 200 ms and
+on the Refresh button.  The window is a normal window, so it also gets a
+button on the task bar.
+
+Clicking a row sends the application the same mouse message a real tray icon
+would: left click, middle click and right click all reach the application's
+own callback, so its menu opens where it normally would.
+
+Task Manager
+------------
+
+`taskman.exe` is the shell's Task Manager, kept as small as `lxtask` and as
+the Windows 9x Task Manager: one list with four columns - Process, PID,
+Memory and CPU - and an **End Task** button. Clicking a column header sorts by
+that column; memory and CPU sort by their real values, not by the printed
+text. The status line counts the processes and adds up their working sets.
+
+**End Task** (or a double click on a row) asks first, then has the program's
+windows close with `WM_CLOSE`, so an editor can still save its work. A program
+that does not go is terminated. PID 4 and Task Manager itself cannot be ended,
+and a process owned by another user needs administrator rights.
+
+**New Task** asks for a program name and starts it through the shell, like the
+Run box: a full path, a name on PATH, a folder, a document or a web address all
+work.
+
+**Auto refresh** reads the process list every two seconds while it is on, and
+**Refresh** reads it at once. The CPU column comes from two samples of the
+process times (`GetProcessTimes`) and shows the share of the whole machine
+that one process used since the last read, so the first row after a start
+shows 0.0 %. Memory is the working set from `GetProcessMemoryInfo`.
+
+The window is a normal GTK program of this tree, so it follows the active
+theme. `taskman.exe` is the only program that links `psapi`.
+
+Close Cabinet Shell
+-------------------
+
+`killshell.exe` stops every Cabinet Shell program that is running. It keeps
+the list of the shell's file names (Cabinet, Desktop, Taskbar, tray, splash,
+the applets and the extras), walks the process list with Toolhelp32 and, for
+each match, first posts `WM_CLOSE` to its windows and then terminates it after
+a short wait. A message box names what was closed and what refused to stop.
+
+It is plain Win32 with no GTK and no theme, so it still runs when the shell
+or a theme is broken - the case it exists for. It never touches itself or
+`taskman.exe`. Start it before an update, or after a component left windows
+behind.
+
+Notes
+-----
+
+File dialogs are native Windows dialogs now, the same ones the Image Viewer
+has always shown: `GetOpenFileNameW`, `GetSaveFileNameW` and
+`SHBrowseForFolderW` live in `lib/winutil` and are used by the Image Viewer,
+Paint, the Archive Manager, Lint and the Run box.  Selecting a folder is
+therefore the Explorer folder picker everywhere, with the same filters,
+overwrite prompt and default extension.
+
+Paint, Lint and the Archive Manager make their own folder the working
+directory at startup.  A shortcut, the Run box or another program may start
+them with `C:\Windows\System32` as the working directory, and relative
+lookups (`icons`, the theme folder, the DLLs next to the .exe) would then
+land in the wrong place.  A file or folder named on the command line is
+turned into an absolute path first, so `lint.exe ..\stuff` still scans the
+folder the user meant.
+
+`cab-res/cabapp.c` is still not part of `all` (the checked-in demo has
+unresolved callbacks).  The splash list also names `autostart_loader.exe`,
+which has no source in the tree: the loader skips a component that is not
+next to `splash.exe`.  When an existing component cannot be started, or when
+nothing at all could be launched, the loader keeps its window open (with a
+Close button) and writes `splash-log.txt` next to `splash.exe`, listing every
+file it looked for and the Win32 error code it got.
+
+The old duplicate programs (`cabinet.c`, `desktop-old.cpp`,
+`desktop -background.cpp` and the reference copy in `cab-res/`) have been
+removed: their live replacements are `cabinet.cpp` and `desktop.cpp`.
